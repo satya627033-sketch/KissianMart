@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KissanMart - Farm Fresh Groceries</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7fdee; /* Light green background */
+        }
+        /* Custom hover effect for buttons */
+        .btn-primary-hover:hover {
+            background-color: #3b8a10;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+        .btn-secondary-hover:hover {
+            background-color: #fca5a5;
+            transform: scale(1.02);
+        }
+        /* Custom card hover effect */
+        .product-card-hover:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header Navigation -->
+    <header class="bg-white shadow-md sticky top-0 z-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+            <h1 class="text-3xl font-bold text-green-700 cursor-pointer" onclick="navigate('home')">KissanMart</h1>
+            <nav class="space-x-4 flex items-center">
+                <button class="text-gray-600 hover:text-green-600 font-medium transition duration-150" onclick="navigate('products')">Products</button>
+                <button class="text-gray-600 hover:text-green-600 font-medium transition duration-150" onclick="navigate('cart')">Cart (0)</button>
+                <button id="auth-button" class="px-4 py-2 bg-green-600 text-white rounded-lg font-medium transition duration-150 btn-primary-hover" onclick="navigate('auth')">Login / Register</button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
+        <div id="content-area">
+            <!-- Content will be injected here -->
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-white py-6 mt-10">
+        <div class="max-w-7xl mx-auto px-4 text-center text-sm">
+            &copy; 2025 KissanMart. Fresh from farm to table.
+        </div>
+    </footer>
+
+    <!-- Client-Side JavaScript -->
+    <script>
+        // --- Global State and Constants ---
+        const API_BASE_URL = 'http://localhost:3000'; // Make sure the server runs on this port
+        const contentArea = document.getElementById('content-area');
+        const authButton = document.getElementById('auth-button');
+        let currentView = 'home';
+        let currentUser = null; // Stores logged-in user details { name, role }
+        let cartItems = [];
+        
+        // UPDATED PRODUCTS LIST WITH MORE ITEMS AND BETTER PLACEHOLDERS
+        let products = [
+            { id: 1, name: "Organic Apples", category: "Fruits", price: 120.00, unit: "kg", image: "https://hips.hearstapps.com/hmg-prod/images/apples-at-farmers-market-royalty-free-image-1627321463.jpg?crop=0.796xw:1.00xh;0.103xw,0&resize=640:*" },
+            { id: 2, name: "Fresh Spinach", category: "Vegetables", price: 35.00, unit: "bunch", image: "https://cdn.britannica.com/30/82530-050-79911DD4/Spinach-leaves-vitamins-source-person.jpg" },
+            { id: 3, name: "Groundnut Oil", category: "Oils", price: 250.00, unit: "liter", image: "https://consumer-voice.org/wp-content/uploads/2022/02/Groundnut-Oils.jpg" },
+            { id: 4, name: "Farm Fresh Tomatoes", category: "Vegetables", price: 45.00, unit: "kg", image: "https://images-prod.healthline.com/hlcmsresource/images/AN_images/tomatoes-1296x728-feature.jpg" },
+            { id: 5, name: "Premium Basmati Rice", category: "Grains", price: 90.00, unit: "kg", image: "https://5.imimg.com/data5/PJ/FW/MY-27318931/fresh-basmati-rice-500x500.jpeg" },
+            { id: 6, name: "Fresh Turmeric Root", category: "Spices", price: 80.00, unit: "100g", image: "https://www.viralspices.com/wp-content/uploads/2022/01/Evaluating-the-Differences-between-Fresh-and-Dried-Turmeric.jpg" },
+            { id: 7, name: "Bananas (Yelakki)", category: "Fruits", price: 50.00, unit: "dozen", image: "https://media.cnn.com/api/v1/images/stellar/prod/120604032828-fresh-ripe-bananas.jpg?q=w_3590,h_2774,x_0,y_0,c_fill" },
+            { id: 8, name: "Mustard Oil", category: "Oils", price: 210.00, unit: "liter", image: "https://chakkipeesing.com/cdn/shop/files/197.png?v=1734694968&width=1445" },
+            { id: 9, name: "Onions (Red)", category: "Vegetables", price: 25.00, unit: "kg", image: "https://cdn.shopify.com/s/files/1/1375/4957/files/blog_img_6.jpg?v=1573206246" },
+        ]; // Updated product data
+
+        // --- Utility Functions ---
+
+        /** Updates the navigation bar based on the user's login status. */
+        function updateNav() {
+            const cartNav = document.querySelector('nav button:nth-child(2)');
+            cartNav.textContent = `Cart (${cartItems.length})`;
+
+            if (currentUser) {
+                authButton.textContent = `Welcome, ${currentUser.name}!`;
+                authButton.onclick = () => { /* Optional: implement logout */ };
+                authButton.classList.remove('bg-green-600');
+                authButton.classList.add('bg-gray-500', 'cursor-default');
+            } else {
+                authButton.textContent = 'Login / Register';
+                authButton.onclick = () => navigate('auth');
+                authButton.classList.add('bg-green-600');
+                authButton.classList.remove('bg-gray-500', 'cursor-default');
+            }
+        }
+
+        /** Simple client-side error/success display */
+        function showMessage(message, isError = false) {
+            const container = document.createElement('div');
+            container.className = `p-4 mb-4 rounded-lg text-center font-semibold ${isError ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`;
+            container.textContent = message;
+            
+            // Insert at the top of the main content area
+            const mainContent = document.querySelector('main');
+            mainContent.insertBefore(container, contentArea);
+            
+            setTimeout(() => container.remove(), 4000);
+        }
+
+        // --- View Rendering Functions ---
+
+        /** Renders the Home View */
+        function renderHome() {
+            contentArea.innerHTML = `
+                <div class="text-center py-16 bg-green-50 rounded-xl shadow-lg">
+                    <h2 class="text-5xl font-extrabold text-green-800 mb-4">Farm Fresh, Delivered Fast.</h2>
+                    <p class="text-xl text-gray-600 mb-8">Directly from the Kissan (Farmer) to your Kitchen.</p>
+                    <button class="px-8 py-3 bg-red-500 text-white text-lg font-semibold rounded-full transition duration-300 btn-secondary-hover" onclick="navigate('products')">
+                        Shop Now
+                    </button>
+                </div>
+
+                <div class="grid md:grid-cols-3 gap-8 mt-12">
+                    <div class="p-6 bg-white rounded-xl shadow-md transition duration-300 product-card-hover">
+                        <h3 class="text-2xl font-semibold text-green-700 mb-3">Fruits & Vegs</h3>
+                        <p class="text-gray-600">Harvested just hours before delivery to ensure peak freshness and nutrition.</p>
+                    </div>
+                    <div class="p-6 bg-white rounded-xl shadow-md transition duration-300 product-card-hover">
+                        <h3 class="text-2xl font-semibold text-green-700 mb-3">Organic Oils</h3>
+                        <p class="text-gray-600">Cold-pressed and traditional oils, free from chemical processing or additives.</p>
+                    </div>
+                    <div class="p-6 bg-white rounded-xl shadow-md transition duration-300 product-card-hover">
+                        <h3 class="text-2xl font-semibold text-green-700 mb-3">Direct Connect</h3>
+                        <p class="text-gray-600">Transparent pricing and fair trade directly supporting local producers.</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        /** Renders the Auth (Login/Register) View */
+        function renderAuth() {
+            contentArea.innerHTML = `
+                <div class="max-w-md mx-auto bg-white p-8 rounded-xl shadow-2xl border-t-4 border-green-600">
+                    <h2 class="text-3xl font-bold text-gray-800 mb-6 text-center">Join KissanMart</h2>
+                    <form id="auth-form" class="space-y-4">
+                        <div>
+                            <label for="name" class="block text-sm font-medium text-gray-700">Full Name</label>
+                            <input type="text" id="name" name="name" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500">
+                        </div>
+                        <div>
+                            <label for="email" class="block text-sm font-medium text-gray-700">Email Address</label>
+                            <input type="email" id="email" name="email" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500">
+                        </div>
+                        <div>
+                            <label for="password" class="block text-sm font-medium text-gray-700">Password</label>
+                            <input type="password" id="password" name="password" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500">
+                        </div>
+                        <div>
+                            <label for="role" class="block text-sm font-medium text-gray-700">I am a...</label>
+                            <select id="role" name="role" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500">
+                                <option value="Consumer">Consumer</option>
+                                <option value="Producer">Producer</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-lg font-bold text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition duration-300 btn-primary-hover">
+                            Register & Login
+                        </button>
+                    </form>
+                </div>
+            `;
+            document.getElementById('auth-form').addEventListener('submit', handleRegistration);
+        }
+
+        /** Renders the Products View */
+        function renderProducts() {
+            const productCards = products.map(p => `
+                <div class="bg-white rounded-xl shadow-lg overflow-hidden transition duration-300 product-card-hover flex flex-col justify-between">
+                    <img src="${p.image}" alt="${p.name}" class="w-full h-40 object-cover">
+                    <div class="p-5 flex flex-col flex-grow">
+                        <h3 class="text-xl font-semibold text-gray-800">${p.name}</h3>
+                        <p class="text-sm text-gray-500 mb-2">${p.category}</p>
+                        <p class="text-2xl font-bold text-green-700 flex-grow">₹${p.price.toFixed(2)} / ${p.unit}</p>
+                        <button class="mt-4 w-full py-2 bg-red-500 text-white rounded-lg font-medium transition duration-300 btn-secondary-hover" onclick="addToCart(${p.id})">
+                            Add to Cart
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+
+            contentArea.innerHTML = `
+                <h2 class="text-4xl font-bold text-gray-800 mb-8">Today's Fresh Harvest</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    ${productCards}
+                </div>
+            `;
+        }
+
+        /** Renders the Cart View */
+        function renderCart() {
+            let cartContent;
+            const total = cartItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+
+            if (cartItems.length === 0) {
+                cartContent = `
+                    <div class="text-center py-10">
+                        <svg class="mx-auto h-12 w-12 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.023.824l.797 4.793a1.75 1.75 0 0 0 1.75 1.488h10.434a1.75 1.75 0 0 0 1.75-1.488l.797-4.793a1.125 1.125 0 0 0-1.023-.824H10.5M5.25 10.5V9.75m0 0a1.125 1.125 0 0 1 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v.75M9 12v6m-4.5-2.25h13.5M9 18.75a2.25 2.25 0 1 0 0-4.5 2.25 2.25 0 0 0 0 4.5ZM17.25 18.75a2.25 2.25 0 1 0 0-4.5 2.25 2.25 0 0 0 0 4.5Z" />
+                        </svg>
+                        <h3 class="mt-2 text-xl font-medium text-gray-900">Your cart is empty.</h3>
+                        <p class="mt-1 text-sm text-gray-500">Add some farm fresh products to get started!</p>
+                        <div class="mt-6">
+                            <button class="px-4 py-2 bg-green-600 text-white rounded-lg transition duration-150 btn-primary-hover" onclick="navigate('products')">
+                                Start Shopping
+                            </button>
+                        </div>
+                    </div>
+                `;
+            } else {
+                const itemList = cartItems.map(item => `
+                    <div class="flex justify-between items-center py-4 border-b">
+                        <div class="flex items-center space-x-4">
+                            <img src="${item.image}" alt="${item.name}" class="w-16 h-16 object-cover rounded-md">
+                            <div>
+                                <h4 class="font-semibold text-lg text-gray-800">${item.name}</h4>
+                                <p class="text-sm text-gray-500">₹${item.price.toFixed(2)} / ${item.unit}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-6">
+                            <span class="text-lg">Qty: ${item.quantity}</span>
+                            <span class="text-xl font-bold text-green-700">₹${(item.price * item.quantity).toFixed(2)}</span>
+                            <button class="text-red-500 hover:text-red-700 transition duration-150" onclick="removeFromCart(${item.id})">
+                                <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                  <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.734-2.25H4.257m13.41-3.69h-2.182a.75.75 0 0 0-.74-1.125H8.757a.75.75 0 0 0-.74.125H5.827m.74 3.562h11.229m-1.293 2.875a.75.75 0 0 1-.741.57h-7.886a.75.75 0 0 1-.74-.57L7.37 7.5H16.63L14.74 9Z" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+
+                cartContent = `
+                    <div class="lg:flex lg:space-x-8">
+                        <!-- Cart Items List -->
+                        <div class="lg:w-2/3 bg-white p-6 rounded-xl shadow-lg">
+                            <h2 class="text-3xl font-bold text-gray-800 mb-6">Your Cart (${cartItems.length} Items)</h2>
+                            ${itemList}
+                        </div>
+
+                        <!-- Summary and Checkout -->
+                        <div class="lg:w-1/3 mt-8 lg:mt-0 bg-white p-6 rounded-xl shadow-lg border-t-4 border-red-500 h-fit">
+                            <h3 class="text-2xl font-semibold text-gray-800 mb-4">Order Summary</h3>
+                            <div class="space-y-2">
+                                <div class="flex justify-between text-gray-600">
+                                    <span>Subtotal:</span>
+                                    <span>₹${total.toFixed(2)}</span>
+                                </div>
+                                <div class="flex justify-between text-gray-600">
+                                    <span>Delivery Fee:</span>
+                                    <span>₹50.00</span>
+                                </div>
+                                <div class="flex justify-between pt-4 border-t border-gray-200">
+                                    <span class="text-xl font-bold text-green-700">Total:</span>
+                                    <span class="text-xl font-bold text-green-700">₹${(total + 50).toFixed(2)}</span>
+                                </div>
+                            </div>
+                            <button class="mt-6 w-full py-3 bg-green-600 text-white text-lg font-bold rounded-lg transition duration-300 btn-primary-hover" onclick="checkout()">
+                                Proceed to Checkout
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            contentArea.innerHTML = cartContent;
+        }
+
+
+        // --- Cart Logic ---
+
+        function addToCart(productId) {
+            const product = products.find(p => p.id === productId);
+            if (!product) return;
+
+            const existingItem = cartItems.find(item => item.id === productId);
+
+            if (existingItem) {
+                existingItem.quantity += 1;
+                showMessage(`Increased quantity of ${product.name} in cart.`);
+            } else {
+                cartItems.push({ ...product, quantity: 1 });
+                showMessage(`${product.name} added to cart!`);
+            }
+            updateNav();
+        }
+
+        function removeFromCart(productId) {
+            cartItems = cartItems.filter(item => item.id !== productId);
+            showMessage('Item removed from cart.', true);
+            updateNav();
+            // Re-render the cart view
+            if (currentView === 'cart') {
+                renderCart();
+            }
+        }
+
+        function checkout() {
+            if (!currentUser) {
+                showMessage("Please login or register to complete your order.", true);
+                return navigate('auth');
+            }
+            // In a real app, this would submit the final order to the server.
+            showMessage(`Order for ₹${(cartItems.reduce((sum, item) => sum + (item.price * item.quantity), 0) + 50).toFixed(2)} placed successfully!`, false);
+            cartItems = [];
+            updateNav();
+            navigate('home');
+        }
+
+
+        // --- Backend Communication (Registration/Login) ---
+
+        async function handleRegistration(event) {
+            event.preventDefault();
+            
+            const form = event.target;
+            const name = form.name.value.trim();
+            const email = form.email.value.trim();
+            const password = form.password.value.trim();
+            const role = form.role.value;
+            
+            // Validation check: only check if fields are filled (as requested)
+            if (!name || !email || !password) {
+                return showMessage("Please fill in all required fields.", true);
+            }
+
+            const userData = { name, email, password, role };
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(userData)
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    showMessage(result.message);
+                    
+                    // Simulate login after successful registration
+                    currentUser = { name, role };
+                    updateNav();
+                    navigate('home');
+                } else {
+                    showMessage(`Registration failed: ${result.error || 'Server error'}`, true);
+                }
+            } catch (error) {
+                console.error('Registration API Error:', error);
+                showMessage('Could not connect to the backend server. Please ensure server.js is running.', true);
+            }
+        }
+
+
+        // --- Router and Initialization ---
+
+        function navigate(view) {
+            currentView = view;
+            switch(view) {
+                case 'home':
+                    renderHome();
+                    break;
+                case 'auth':
+                    renderAuth();
+                    break;
+                case 'products':
+                    renderProducts();
+                    break;
+                case 'cart':
+                    renderCart();
+                    break;
+                default:
+                    renderHome();
+            }
+            // Scroll to the top of the main content
+            contentArea.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', () => {
+            updateNav();
+            navigate('home');
+        });
+
+    </script>
+</body>
+</html>
